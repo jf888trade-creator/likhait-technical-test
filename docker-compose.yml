@@ -13,7 +13,6 @@ services:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test:
         [
@@ -52,13 +51,7 @@ services:
     volumes:
       - ./backend:/rails
       - backend_gems:/usr/local/bundle
-    command: >
-      sh -c "
-        bundle install &&
-        rails db:migrate &&
-        rails db:seed &&
-        rails server -b 0.0.0.0
-      "
+    command: ["sh", "-c", "bundle install && ./bin/rails db:migrate && ./bin/rails db:seed && ./bin/rails server -b 0.0.0.0"]
     networks:
       - expense_network
 
