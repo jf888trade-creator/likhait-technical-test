@@ -5,8 +5,8 @@ RSpec.describe "Api::Expenses", type: :request do
   let!(:transport_category) { Category.create!(name: "Transport") }
 
   describe "GET /api/expenses" do
-  let!(:expense1) { Expense.create!(description: "Lunch", amount: 100.00, category: food_category, date: Date.today) }
-  let!(:expense2) { Expense.create!(description: "Taxi", amount: 50.00, category: transport_category, date: Date.today) }
+    let!(:expense1) { Expense.create!(description: "Lunch", amount: 100.00, category: food_category, date: Date.today, created_at: 2.days.ago) }
+    let!(:expense2) { Expense.create!(description: "Taxi", amount: 50.00, category: transport_category, date: Date.today, created_at: 1.day.ago) }
 
     it "returns all expenses with category information" do
       get "/api/expenses"
@@ -16,12 +16,30 @@ RSpec.describe "Api::Expenses", type: :request do
       expect(json.length).to eq(2)
     end
 
-    it "returns expenses in descending order by created_at" do
+    it "returns expenses in descending order by expense date, not creation time" do
+      # expense1 was created most recently but its expense date is in the past,
+      # so it must be ordered after the expense actually dated today.
+      old_expense = Expense.create!(description: "Old rent", amount: 500.00, category: food_category, date: 10.days.ago.to_date, created_at: Time.current)
+
       get "/api/expenses"
 
       json = JSON.parse(response.body)
-      expect(json.first["id"]).to eq(expense2.id)
-      expect(json.last["id"]).to eq(expense1.id)
+      today_expense_ids = [ expense1.id, expense2.id ]
+      expect(json.first(2).map { |e| e["id"] }).to match_array(today_expense_ids)
+      expect(json.last["id"]).to eq(old_expense.id)
+    end
+
+    context "when filtering by year and month" do
+      it "filters by the expense date rather than the creation timestamp" do
+        last_month_expense = Expense.create!(description: "Old bill", amount: 20.00, category: food_category, date: 1.month.ago.to_date, created_at: Time.current)
+
+        get "/api/expenses", params: { year: Date.today.year, month: Date.today.month }
+
+        json = JSON.parse(response.body)
+        ids = json.map { |e| e["id"] }
+        expect(ids).to include(expense1.id, expense2.id)
+        expect(ids).not_to include(last_month_expense.id)
+      end
     end
   end
 
